@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da release (ex: v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: build + publish APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Build installable APK
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Prepare assets
+        run: |
+          set -e
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/Build-GitHub-${TAG}-debug.apk"
+          cd dist
+          sha256sum *.apk > SHA256SUMS.txt
+          ls -la
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: Build-GitHub ${{ github.event.inputs.tag || github.ref_name }}
+          prerelease: true
+          body: |
+            ## Build-GitHub ${{ github.event.inputs.tag || github.ref_name }}
+
+            APK **debug**, assinado com a chave de debug do Android.
+            Instala normalmente no telemóvel (`minSdk 29`, Android 10+), mas **não** é a
+            assinatura de producao — nao serve como versao final da Play Store.
+
+            Inclui: interface com 5 seccoes, login por token fine-grained guardado no
+            Android Keystore, deteccao de projetos Android nos repositorios e leitura de
+            execucoes do GitHub Actions.
+
+            Ainda nao inclui: importacao de ZIP, engine `build-github-engine`, compilacao
+            de projetos de terceiros, download de artefactos dentro da app.
+
+            Ficheiros: `Build-GitHub-*-debug.apk`, `SHA256SUMS.txt`.
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+
+      - name: Print release URL
+        run: echo "https://github.com/${{ github.repository }}/releases"
