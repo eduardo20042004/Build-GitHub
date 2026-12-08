@@ -1,0 +1,51 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: assembleDebug
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Collect build report
+        if: always()
+        run: |
+          mkdir -p build-report
+          cp app/build/outputs/apk/debug/app-debug.apk build-report/ 2>/dev/null || true
+          printf '{"gradle":"8.7","java":"17","agp":"8.5.2","minSdk":29,"targetSdk":34}\n' > build-report/environment.json
+          ls -la build-report
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-github-debug
+          path: build-report/
+          if-no-files-found: warn
+          retention-days: 14
