@@ -1,4 +1,4 @@
-# cloud-apk-builder:3.0
+# cloud-apk-builder:3.0.1
 name: Cloud APK Builder
 
 on:
@@ -70,11 +70,11 @@ jobs:
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           DETECTED_SDK=$(grep -RhoE 'compileSdk(SdkVersion)?[^0-9\n]{0,30}[0-9]+' app/ build.gradle* gradle/ 2>/dev/null | grep -oE '[0-9]+' | sort -nr | head -n1 || :)
           TARGET_SDK="${DETECTED_SDK:-34}"
-          BUILD_TOOLS="34.0.0"
+          BUILD_TOOLS="${TARGET_SDK}.0.0"
           set +o pipefail
           yes | sdkmanager --licenses >/dev/null || :
           set -o pipefail
-          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager --install "platform-tools" "platforms;android-${TARGET_SDK}" "build-tools;${BUILD_TOOLS}"
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -99,7 +99,7 @@ jobs:
             WRAPPER_VER=$(grep -E '^distributionUrl=' gradle/wrapper/gradle-wrapper.properties | sed -nE 's/.*gradle-([0-9]+\.[0-9]+(\.[0-9]+)?)-.*/\1/p' | head -n1 || :)
             if [ ! -f "./gradle/wrapper/gradle-wrapper.jar" ] || ! java -cp "./gradle/wrapper/gradle-wrapper.jar" org.gradle.wrapper.GradleWrapperMain --version >/dev/null 2>&1; then
               echo "Wrapper ausente ou invalido; a regenerar com Gradle ${WRAPPER_VER:-8.11.1}..."
-              gradle wrapper --gradle-version "${WRAPPER_VER:-8.11.1}" || echo "Aviso wrapper")
+              gradle wrapper --gradle-version "${WRAPPER_VER:-8.11.1}" || echo "Aviso wrapper"
             fi
           fi
           if [ "$BUILD_TYPE_INPUT" = "release" ]; then
